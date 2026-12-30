@@ -28,6 +28,10 @@ group.size <- c("Obeldesivir"=1,
                 "Control, survived"=1, 
                 "Control, succumbed"=1)
 
+# figure builder
+fig2 <- list()
+sup6 <- list()
+
 # helper functions
 get.results <- function(coef, de.obj, th.lfc=1, th.pval=0.05) {
   # extract results for all genes
@@ -119,6 +123,17 @@ cibx <- read.csv("nanostring/cibersort-output.csv", check.names=FALSE) %>%
         # add metadata
         left_join(meta, by="ID")
 
+# plot total samples
+sup6$a <- meta %>%
+          arrange(Death, NHP) %>%
+          mutate(NHP=factor(NHP, levels=unique(NHP))) %>%
+          ggplot(aes(DPI, NHP)) +
+          geom_line(aes(group=NHP)) +
+          geom_point(aes(fill=Group, shape=Group), size=3) +
+          scale_shape_manual(NULL, values=group.shape) +
+          scale_fill_manual(NULL, values=group.col) +
+          labs(x=NULL, y=NULL, title="Samples for mRNA and protein analyses") 
+
 ## clustering ------------------------------------------------------------------
 # get logCPM matrix and remove batch effect between historical controls and 
 # current study
@@ -166,30 +181,19 @@ pca %>%
          shape=guide_legend(override.aes=list(fill="black")))
 
 # plot PCA by stage
-pca %>%
-  ggplot(aes(PC1, PC2)) +
-  geom_hline(yintercept=0, linetype=3, col="lightgrey") +
-  geom_vline(xintercept=0, linetype=3, col="lightgrey") +
-  geom_point(aes(shape=Group, fill=Stage), size=3) +
-  scale_shape_manual(NULL, values=group.shape) +
-  scale_fill_manual(NULL, values=stage.col) +
-  labs(x=pcs[1], y=pcs[2], title="mRNA PCA: disease stage") +
-  guides(fill=guide_legend(override.aes=list(shape=21, size=5)),
-         shape=guide_legend(override.aes=list(fill="black", size=5))) +
-  theme(legend.position="none")
-ggsave("nanostring/pca-stage.png", units="in", width=4.25, height=3.5)
+sup6$b <- pca %>%
+          ggplot(aes(PC1, PC2)) +
+          geom_hline(yintercept=0, linetype=3, col="lightgrey") +
+          geom_vline(xintercept=0, linetype=3, col="lightgrey") +
+          geom_point(aes(shape=Group, fill=Stage), size=3) +
+          scale_shape_manual(NULL, values=group.shape) +
+          scale_fill_manual(NULL, values=stage.col) +
+          labs(x=pcs[1], y=pcs[2], title="mRNA PCA: disease stage") +
+          guides(fill=guide_legend(override.aes=list(shape=21, size=5)),
+                 shape=guide_legend(override.aes=list(fill="black", size=5))) +
+          theme(legend.position="none")
 rm(clst, pca, pcs, logcpm)
 
-meta %>%
-  arrange(Death, NHP) %>%
-  mutate(NHP=factor(NHP, levels=unique(NHP))) %>%
-  ggplot(aes(DPI, NHP)) +
-  geom_line(aes(group=NHP)) +
-  geom_point(aes(fill=Group, shape=Group), size=3) +
-  scale_shape_manual(NULL, values=group.shape) +
-  scale_fill_manual(NULL, values=group.col) +
-  labs(x=NULL, y=NULL, title="Samples for mRNA and protein analyses") 
-ggsave("nanostring/samples.png", units="in", width=8.5, height=3.5)
 meta %>%
   filter(Stage!="Pre-response") %>%
   group_by(Group, Stage) %>%
@@ -268,11 +272,11 @@ rmat %>%
   ggplot(aes(lfc, -log10(padj))) +
   geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
   ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, force=40) +
+                           size=5/.pt, max.overlaps=15, force=40) +
   scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
   scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
   facet_grid(~Stage) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
+  labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
        title="Characteristic mRNAs per disease stage") +
   guides(size="none", col=guide_legend(override.aes=list(size=3))) +
   theme(legend.position="none")
@@ -351,24 +355,23 @@ comparisons <- rmat %>%
                rbind(data.frame(Group=names(group.col),
                                 Stage="Baseline"))
 # count DEGs and plot it
-rmat %>%
-  filter(Significant) %>%
-  group_by(Group, Stage) %>%
-  summarise(DEGs=n(),
-            .groups="drop") %>%
-  # add in missing zeros
-  right_join(comparisons, by=c("Group", "Stage")) %>%
-  replace_na(list(DEGs=0)) %>%
-  # plot it
-  ggplot(aes(Stage, DEGs)) +
-  geom_hline(yintercept=0, linetype=3, col="lightgrey") +
-  geom_line(aes(col=Group, group=Group), lineend="round", linewidth=1) +
-  scale_color_manual(NULL, values=group.col) +
-  labs(x=NULL, y="Total DE mRNAs", 
-       title="mRNA response magnitude") +
-  guides(color=guide_legend(override.aes=list(linewidth=1))) +
-  theme(axis.text.x=element_text(angle=30, vjust=0.7))
-ggsave("nanostring/degenes-time.png", units="in", width=4.25, height=3)
+sup6$c <- rmat %>%
+          filter(Significant) %>%
+          group_by(Group, Stage) %>%
+          summarise(DEGs=n(),
+                    .groups="drop") %>%
+          # add in missing zeros
+          right_join(comparisons, by=c("Group", "Stage")) %>%
+          replace_na(list(DEGs=0)) %>%
+          # plot it
+          ggplot(aes(Stage, DEGs)) +
+          geom_hline(yintercept=0, linetype=3, col="lightgrey") +
+          geom_line(aes(col=Group, group=Group), lineend="round", linewidth=1) +
+          scale_color_manual(NULL, values=group.col) +
+          labs(x=NULL, y="Total DE mRNAs", 
+               title="mRNA response magnitude") +
+          guides(color=guide_legend(override.aes=list(linewidth=1))) +
+          theme(axis.text.x=element_text(angle=30, vjust=0.7))
 rm(comparisons)
 
 # plot volcano over time for all groups
@@ -377,19 +380,18 @@ topgenes <- rmat %>%
             group_by(Group, Stage, Regulation) %>%
             slice_max(order_by=abs(lfc), n=5) %>%
             ungroup()
-rmat %>%
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, force=40) +
-  scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
-  scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
-  facet_grid(Group ~ Stage) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="mRNA expression vs. baseline") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3))) +
-  theme(legend.position=c(0.85, 0.9))
-ggsave("nanostring/volcano-time.png", units="in", width=4.25, height=6.5)
+sup6$d <- rmat %>%
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
+                                   size=5/.pt, max.overlaps=15, force=40) +
+          scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
+          scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
+          facet_grid(Group ~ Stage) +
+          labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
+               title="mRNA expression vs. baseline") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3))) +
+          theme(legend.position=c(0.85, 0.9))
 rm(topgenes, rmat)
 
 # what celltypes change in treated NHP over time?
@@ -438,7 +440,7 @@ modmat <- model.matrix(~Batch+Group+Stage+Group:Stage, data=meta)
 colnames(modmat) <- colnames(modmat) %>%
                     str_remove_all("Batch|Group|Stage|:|\\(|\\)") 
 # remove SuccumbedRecovered, since that doesn't exist
-modmat <- modmat[, colnames(modmat)!="Control, succumbedRecovered"]
+modmat <- modmat[, colnames(modmat)!="Control, succumbedRecovery"]
 
 # run limma
 rmat <- cmat[, meta$ID] %>%
@@ -464,31 +466,29 @@ write.csv(rmat, "nanostring/results-treatment.csv", row.names=FALSE)
 
 # plot higher expression per stage
 # get combination of all valid comparisons
-comparisons <- expand.grid(Regulation=names(group.col),
-                           Stage=unique(rmat$Stage),
-                           Control=unique(rmat$Control)) %>%
-               filter(!(Control=="Control, succumbed" & Stage=="Recovered"),
-                      !(Control=="Control, succumbed" & Regulation=="Control, survived"),
-                      !(Control=="Control, survived" & Regulation=="Control, succumbed"))
-rmat %>%
-  filter(Significant) %>%
-  group_by(Regulation, Stage, Control) %>%
-  summarise(DEGs=n(),
-            .groups="drop") %>%
-  right_join(comparisons, by=c("Regulation", "Stage", "Control")) %>%
-  replace_na(list(DEGs=0)) %>%
-  ggplot(aes(Stage, DEGs)) +
-  geom_col(aes(group=interaction(Regulation, Stage), fill=Regulation),
-           position="dodge", col="black") +
-  geom_text(aes(group=interaction(Regulation, Stage), label=DEGs, y=DEGs+1),
-            position=position_dodge(width=0.8)) +
-  scale_fill_manual("Higher in", values=group.col) +
-  scale_y_continuous("Total DE mRNAs", limits=c(0, 15)) +
-  facet_wrap(~Control, scales="free_x") +
-  labs(x=NULL, title="Treatment-based mRNA differences") +
-  theme(legend.position=c(0.25, 0.65),
-        axis.text.x=element_text(angle=30, hjust=1))
-ggsave("nanostring/degenes-treatment.png", units="in", width=4.25, height=3)
+comparisons <- rmat %>%
+               select(Control, Stage) %>%
+               distinct() %>%
+               cross_join(data.frame(Regulation=names(group.col))) %>%
+               filter(Regulation=="Obeldesivir" | Regulation==Control)
+fig2$a <- rmat %>%
+          filter(Significant) %>%
+          group_by(Regulation, Stage, Control) %>%
+          summarise(DEGs=n(),
+                    .groups="drop") %>%
+          right_join(comparisons, by=c("Regulation", "Stage", "Control")) %>%
+          replace_na(list(DEGs=0)) %>%
+          ggplot(aes(Stage, DEGs)) +
+          geom_col(aes(group=interaction(Regulation, Stage), fill=Regulation),
+                   position="dodge", col="black") +
+          geom_text(aes(group=interaction(Regulation, Stage), label=DEGs, y=DEGs+1),
+                    position=position_dodge(width=0.8)) +
+          scale_fill_manual("Higher in", values=group.col) +
+          scale_y_continuous("Total DE mRNAs", limits=c(0, 15)) +
+          facet_wrap(~Control, scales="free_x") +
+          labs(x=NULL, title="Treatment-based mRNA differences") +
+          theme(legend.position=c(0.25, 0.65),
+                axis.text.x=element_text(angle=30, hjust=1))
 rm(comparisons)
 
 # plot volcano -- only vs. succumbed
@@ -500,32 +500,30 @@ rmat %>%
   ggplot(aes(lfc, -log10(padj))) +
   geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
   ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, max.overlaps=15, force=30) +
+                           size=5/.pt, max.overlaps=15, force=30) +
   scale_size_manual("Higher in", values=group.size, na.value=0.5) +
   scale_color_manual("Higher in", values=group.col, na.value="lightgrey") +
-  scale_y_continuous("FDR-adjusted p-value (-log10)", limits=c(0, 5)) +
+  scale_y_continuous("Adjusted p-value (-log10)", limits=c(0, 5)) +
   facet_wrap(~Stage, nrow=1) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
+  labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
        title="mRNA expression, treated vs. succumbing controls") +
   guides(size="none", col=guide_legend(override.aes=list(size=3)))
 ggsave("nanostring/volcano-treatment.png", units="in", width=8.5, height=3)
 # plot late subset
-rmat %>%
-  filter(Control=="Control, succumbed",
-         Stage=="Late") %>%
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=filter(topgenes, Stage=="Late"), 
-                           aes(label=Gene), 
-                           size=2, max.overlaps=15, force=30) +
-  scale_size_manual("Higher expr. in", values=group.size, na.value=0.5) +
-  scale_color_manual("Higher expr. in", values=group.col, na.value="lightgrey") +
-  scale_y_continuous("FDR-adjusted p-value (-log10)", limits=c(0, 3)) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="Treated vs. controls, late mRNA") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3)))
-ggsave("nanostring/volcano-treatment-subset.png", 
-       units="in", width=4.25, height=3)
+fig2$b <- rmat %>%
+          filter(Control=="Control, succumbed",
+                 Stage=="Late") %>%
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=filter(topgenes, Stage=="Late"), 
+                                   aes(label=Gene), 
+                                   size=5/.pt, max.overlaps=15, force=30) +
+          scale_size_manual("Higher expr. in", values=group.size, na.value=0.5) +
+          scale_color_manual("Higher expr. in", values=group.col, na.value="lightgrey") +
+          scale_y_continuous("Adjusted p-value (-log10)", limits=c(0, 3)) +
+          labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
+               title="Treated vs. controls, late mRNA") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3)))
 rm(topgenes, modmat, rmat)
 
 ## cell types ------------------------------------------------------------------
@@ -571,6 +569,19 @@ ggsave("nanostring/cibersort-treatment.png", units="in", width=8.5, height=5)
 
 # clean up
 rm(subtypes, pval)
+
+## save figures ----------------------------------------------------------------
+# save fig2 object
+saveRDS(fig2, "nanostring/fig2.rds")
+rm(fig2)
+
+# save SVG of supplemental figure 6
+x <- cowplot::plot_grid(sup6$b, sup6$c, ncol=1, align="hv", axis="l", 
+                        labels=c("b", "c"))
+x <- cowplot::plot_grid(x, sup6$d, nrow=1, labels=c(NA, "d"))
+cowplot::plot_grid(sup6$a, x, ncol=1, labels=c("a", NA), rel_heights=c(1, 2))
+ggsave("nanostring/sup6.pdf", units="in", width=8.5, height=10)
+rm(x, sup6)
 
 ## fin -------------------------------------------------------------------------
 sessionInfo()

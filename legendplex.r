@@ -26,6 +26,11 @@ group.size <- c("Obeldesivir"=1,
                 "Control, survived"=1, 
                 "Control, succumbed"=1)
 
+# figures
+fig2 <- readRDS("nanostring/fig2.rds")
+sup7 <- list()
+sup8 <- list()
+
 # helper functions
 get.results <- function(coef, de.obj, th.lfc=1, th.pval=0.05) {
   # extract results for all genes
@@ -142,18 +147,17 @@ pca %>%
          shape=guide_legend(override.aes=list(fill="black")))
 
 # plot PCA by disease stage
-pca %>%
-  ggplot(aes(PC1, PC2)) +
-  geom_hline(yintercept=0, linetype=3, col="lightgrey") +
-  geom_vline(xintercept=0, linetype=3, col="lightgrey") +
-  geom_point(aes(shape=Group, fill=Stage), size=3) +
-  scale_shape_manual(NULL, values=group.shape) +
-  scale_fill_manual(NULL, values=stage.col) +
-  labs(x=pcs[1], y=pcs[2], title="LEGENDplex PCA: disease stage") +
-  guides(fill=guide_legend(override.aes=list(shape=21, size=5)),
-         shape=guide_legend(override.aes=list(fill="black", size=5))) +
-  theme(legend.box="horizontal")
-ggsave("LEGENDplex/pca-stage.png", units="in", width=8.5, height=3)
+sup7$a <- pca %>%
+          ggplot(aes(PC1, PC2)) +
+          geom_hline(yintercept=0, linetype=3, col="lightgrey") +
+          geom_vline(xintercept=0, linetype=3, col="lightgrey") +
+          geom_point(aes(shape=Group, fill=Stage), size=3) +
+          scale_shape_manual(NULL, values=group.shape) +
+          scale_fill_manual(NULL, values=stage.col) +
+          labs(x=pcs[1], y=pcs[2], title="LEGENDplex PCA: disease stage") +
+          guides(fill=guide_legend(override.aes=list(shape=21, size=5)),
+                 shape=guide_legend(override.aes=list(fill="black", size=5))) +
+          theme(legend.box="horizontal")
 rm(clst, pca, pcs)
 
 # plot samples per group
@@ -216,62 +220,57 @@ comparisons <- rmat %>%
                rbind(data.frame(Group=names(group.col),
                                 Stage="Baseline"))
 # count DEGs and plot it
-rmat %>%
-  filter(Significant) %>%
-  group_by(Group, Stage) %>%
-  summarise(DEGs=n(),
-            .groups="drop") %>%
-  # add in missing zeros
-  right_join(comparisons, by=c("Group", "Stage")) %>%
-  replace_na(list(DEGs=0)) %>%
-  # plot it
-  ggplot(aes(Stage, DEGs)) +
-  geom_hline(yintercept=0, linetype=3, col="lightgrey") +
-  geom_line(aes(col=Group, group=Group), lineend="round", linewidth=1) +
-  scale_color_manual(NULL, values=group.col) +
-  labs(x=NULL, y="Total DE proteins", 
-       title="Circulating protein response magnitude") +
-  guides(color=guide_legend(override.aes=list(linewidth=1))) +
-  theme(axis.text.x=element_text(angle=30, vjust=0.7))
-ggsave("LEGENDplex/de-time.png", units="in", width=4.25, height=3)
+sup7$b <- rmat %>%
+          filter(Significant) %>%
+          group_by(Group, Stage) %>%
+          summarise(DEGs=n(),
+                    .groups="drop") %>%
+          # add in missing zeros
+          right_join(comparisons, by=c("Group", "Stage")) %>%
+          replace_na(list(DEGs=0)) %>%
+          # plot it
+          ggplot(aes(Stage, DEGs)) +
+          geom_hline(yintercept=0, linetype=3, col="lightgrey") +
+          geom_line(aes(col=Group, group=Group), lineend="round", linewidth=1) +
+          scale_color_manual(NULL, values=group.col) +
+          labs(x=NULL, y="Total DE proteins", 
+               title="Circulating protein response magnitude") +
+          guides(color=guide_legend(override.aes=list(linewidth=1))) +
+          theme(axis.text.x=element_text(angle=30, vjust=0.7))
 rm(comparisons)
 
 # plot volcano over time for all groups
 topgenes <- rmat %>%
             filter(Significant)
-rmat %>%
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, force=40) +
-  scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
-  scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
-  facet_grid(Group ~ Stage) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="Circulating protein abundance vs. baseline") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3))) +
-  theme(legend.position=c(0.7, 0.15))
-ggsave("LEGENDplex/volcano-time.png", units="in", width=4.25, height=7.5)
+sup7$c <- rmat %>%
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
+                                   size=5/.pt, force=40) +
+          scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
+          scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
+          facet_grid(Group ~ Stage) +
+          labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
+               title="Circulating protein abundance vs. baseline") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3))) +
+          theme(legend.position=c(0.7, 0.15))
 # plot subset for main figure
 rmat <- rmat %>%
-  filter(Group=="Obeldesivir" | Group=="Control, succumbed" & Stage=="Acute") %>%
-  mutate(facet=paste0(Group, " (", tolower(Stage), ")"))
-topgenes <- rmat %>%
-  filter(Significant) 
-rmat %>% 
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, force=40) +
-  scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
-  scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
-  facet_wrap(~facet, nrow=1) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="Circulating protein abundance vs. baseline") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3))) +
-  theme(legend.position=c(0.9, 0.7))
-ggsave("LEGENDplex/volcano-time-selected.png", units="in", width=8.5, height=3)
-
+        filter(Group=="Obeldesivir" | Group=="Control, succumbed" & Stage=="Acute") %>%
+        mutate(facet=paste0(Group, " (", tolower(Stage), ")"))
+topgenes <- filter(rmat, Significant)
+fig2$c <- rmat %>% 
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
+                                   size=5/.pt, force=40) +
+          scale_size_manual("Regulation", values=reg.size, na.value=0.5) +
+          scale_color_manual("Regulation", values=reg.col, na.value="lightgrey") +
+          facet_wrap(~facet, nrow=1) +
+          labs(x="Fold change (log2)", y="Adjusted p-value (-log10)",
+               title="Circulating protein abundance vs. baseline") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3))) +
+          theme(legend.position=c(0.9, 0.7))
 rm(topgenes, rmat)
 
 ## treatment comparison, controlling for differences from baseline -------------
@@ -309,68 +308,63 @@ write.csv(rmat, "LEGENDplex/results-treatment.csv", row.names=FALSE)
 
 # plot higher expression per stage
 # get combination of all valid comparisons
-comparisons <- expand.grid(Regulation=names(group.col),
-                           Stage=unique(rmat$Stage),
-                           Control=unique(rmat$Control)) %>%
-               filter(!(Control=="Control, succumbed" & Stage=="Recovery"),
-                      !(Control=="Control, succumbed" & Regulation=="Control, survived"),
-                      !(Control=="Control, survived" & Regulation=="Control, succumbed"))
-rmat %>%
-  filter(Significant) %>%
-  group_by(Regulation, Stage, Control) %>%
-  summarise(DEGs=n(),
-            .groups="drop") %>%
-  right_join(comparisons, by=c("Regulation", "Stage", "Control")) %>%
-  replace_na(list(DEGs=0)) %>%
-  ggplot(aes(Stage, DEGs)) +
-  geom_col(aes(group=interaction(Regulation, Stage), fill=Regulation),
-           position="dodge", col="black") +
-  geom_text(aes(group=interaction(Regulation, Stage), label=DEGs, y=DEGs+1),
-            position=position_dodge(width=0.8)) +
-  scale_fill_manual("Higher in", values=group.col) +
-  scale_y_continuous("Total DE proteins", limits=c(0, 15)) +
-  facet_wrap(~Control, scales="free_x") +
-  labs(x=NULL, title="Treatment-based protein differences") +
-  theme(axis.text.x=element_text(angle=30, hjust=1),
-        legend.position=c(0.25, 0.65))
-ggsave("LEGENDplex/degenes-treatment.png", units="in", width=4.25, height=3)
+comparisons <- rmat %>%
+               select(Control, Stage) %>%
+               distinct() %>%
+               cross_join(data.frame(Regulation=names(group.col))) %>%
+               filter(Regulation=="Obeldesivir" | Regulation==Control)
+fig2$d <- rmat %>%
+          filter(Significant) %>%
+          group_by(Regulation, Stage, Control) %>%
+          summarise(DEGs=n(),
+                    .groups="drop") %>%
+          right_join(comparisons, by=c("Regulation", "Stage", "Control")) %>%
+          replace_na(list(DEGs=0)) %>%
+          ggplot(aes(Stage, DEGs)) +
+          geom_col(aes(group=interaction(Regulation, Stage), fill=Regulation),
+                   position="dodge", col="black") +
+          geom_text(aes(group=interaction(Regulation, Stage), label=DEGs, y=DEGs+1),
+                    position=position_dodge(width=0.8)) +
+          scale_fill_manual("Higher in", values=group.col) +
+          scale_y_continuous("Total DE proteins", limits=c(0, 15)) +
+          facet_wrap(~Control, scales="free_x") +
+          labs(x=NULL, title="Treatment-based protein differences") +
+          theme(axis.text.x=element_text(angle=30, hjust=1),
+                legend.position=c(0.25, 0.65))
 rm(comparisons)
 
 # plot volcano -- only vs. succumbed
 topgenes <- filter(rmat, Significant) 
-rmat %>%
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
-                           size=2, max.overlaps=15, force=30) +
-  scale_size_manual("Higher in", values=group.size, na.value=0.5) +
-  scale_color_manual("Higher in", values=group.col, na.value="lightgrey") +
-  scale_y_continuous("FDR-adjusted p-value (-log10)", limits=c(0, 3)) +
-  facet_grid(Control ~ Stage) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="Protein abundance, treated vs. controls") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3))) +
-  theme(legend.position=c(0.75, 0.2))
-ggsave("LEGENDplex/volcano-treatment.png", units="in", width=4.25, height=4.5)
+sup7$d <- rmat %>%
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=topgenes, aes(label=Gene), 
+                                   size=5/.pt, max.overlaps=15, force=30) +
+          scale_size_manual("Higher in", values=group.size, na.value=0.5) +
+          scale_color_manual("Higher in", values=group.col, na.value="lightgrey") +
+          scale_y_continuous("Adjusted p-value (-log10)", limits=c(0, 3)) +
+          facet_grid(Control ~ Stage) +
+          labs(x="Fold change (log2)", 
+               title="Protein abundance, treated vs. controls") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3))) +
+          theme(legend.position=c(0.75, 0.2))
 # plot late subset
-rmat %>%
-  filter(Control=="Control, succumbed",
-         Stage=="Acute") %>%
-  ggplot(aes(lfc, -log10(padj))) +
-  geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
-  ggrepel::geom_text_repel(data=filter(topgenes, 
-                                       Stage=="Acute", 
-                                       Control=="Control, succumbed"), 
-                           aes(label=Gene), 
-                           size=2, max.overlaps=15, force=30) +
-  scale_size_manual("Higher in", values=group.size, na.value=0.5) +
-  scale_color_manual("Higher in", values=group.col, na.value="lightgrey") +
-  scale_y_continuous("FDR-adjusted p-value (-log10)", limits=c(0, 3)) +
-  labs(x="Fold change (log2)", y="FDR-adjusted p-value (-log10)",
-       title="Treated vs. controls, acute protein") +
-  guides(size="none", col=guide_legend(override.aes=list(size=3)))
-ggsave("LEGENDplex/volcano-treatment-subset.png", 
-       units="in", width=4.25, height=3)
+fig2$e <- rmat %>%
+          filter(Control=="Control, succumbed",
+                 Stage=="Acute") %>%
+          ggplot(aes(lfc, -log10(padj))) +
+          geom_point(aes(size=Regulation, col=Regulation), alpha=0.5) +
+          ggrepel::geom_text_repel(data=filter(topgenes, 
+                                               Stage=="Acute", 
+                                               Control=="Control, succumbed"), 
+                                   aes(label=Gene), 
+                                   size=5/.pt, max.overlaps=15, force=30) +
+          scale_size_manual("Higher in", values=group.size, na.value=0.5) +
+          scale_color_manual("Higher in", values=group.col, na.value="lightgrey") +
+          scale_y_continuous("Adjusted p-value (-log10)", limits=c(0, 3)) +
+          labs(x="Fold change (log2)", 
+               title="Treated vs. controls, acute protein") +
+          guides(size="none", col=guide_legend(override.aes=list(size=3)))
 rm(topgenes, modmat, rmat)
 
 ## compare peak protein abundances ---------------------------------------------
@@ -396,61 +390,7 @@ bl <- cmat %>%
       group_by(Protein, NHP) %>%
       slice_max(order_by=logConc, n=1, with_ties=FALSE)
 
-# what analytes vary within max/min? KW with dunn post hoc
-pval.grp <- bl %>%
-            group_by(Protein) %>%
-            rstatix::kruskal_test(logConc ~ Group) %>%
-            # only keep analytes that pass
-            filter(p < 0.05) %>%
-            select(Protein) %>%
-            # add back data and run Dunn
-            left_join(bl, by="Protein") %>%
-            group_by(Protein) %>%
-            rstatix::dunn_test(logConc ~ Group) %>%
-            filter(p.adj < 0.05) %>%
-            rstatix::add_xy_position(x="Group", step.increase=0)
-
-# get set of proteins with significant differences and plot
-peak.plots <- unique(pval.grp$Protein) %>%
-  lapply(function(i) {
-    # subset concentration
-    conc <- filter(bl, Protein==i)
-    
-    # adding brackets for multiple comparisons is difficult bc yaxis spacing
-    # set an increment equal to 10% of the range
-    y.increment <- 0.1*diff(range(conc$logConc))
-    y.max <- max(conc$logConc)
-    
-    # init plot
-    peakplot <- conc %>%
-      ggplot(aes(Group, logConc)) +
-      geom_violin(aes(group=Group, fill=Group), 
-                   alpha=0.8) +
-      scale_fill_manual(NULL, values=group.col, na.value="lightgrey") +
-      labs(x=NULL, title=i) +
-      theme(legend.position="none")
-    
-    # add group comparisons if applicable
-    pg <- filter(pval.grp, Protein==i)
-    if(dim(pg)[1] > 0) {
-      # adjust y pos
-      pg$y.position <- (1:dim(pg)[1])*y.increment + pg$y.position
-      # add to plot
-      peakplot <- peakplot +
-        ggpubr::stat_pvalue_manual(data=pg)
-    }
-    
-    # adjust y scale and return
-    peakplot +
-      scale_y_continuous("Max fold change (log2)", 
-                         expand=expansion(c(0.05, 0.1))) +
-      theme(axis.text.x=element_text(angle=30, hjust=1))
-  })
-names(peak.plots) <- unique(pval.grp$Protein)
-cowplot::plot_grid(plotlist=peak.plots, labels="auto", ncol=4)
-ggsave("LEGENDplex/peakplots-all.png", units="in", width=8.5, height=6)
-
-# run it again but just odv vs. succumbed (wilcox/MWU)
+# run odv vs. succumbed (wilcox/MWU)
 pval.grp <- bl %>%
             filter(Group!="Control, survived") %>%
             mutate(Group=droplevels(Group)) %>%
@@ -458,59 +398,53 @@ pval.grp <- bl %>%
             rstatix::wilcox_test(logConc ~ Group) %>%
             filter(p < 0.05) %>%
             rstatix::add_xy_position(x="Group", step.increase=0) %>%
-            rstatix::add_significance()
+            rstatix::p_format(add.p=TRUE)
 
 # get set of proteins with significant differences and plot
-peak.plots <- unique(pval.grp$Protein) %>%
-  lapply(function(i) {
-    # subset concentration
-    conc <- filter(bl, Protein==i, Group!="Control, survived")
-    
-    # adding brackets for multiple comparisons is difficult bc yaxis spacing
-    # set an increment equal to 10% of the range
-    y.increment <- 0.1*diff(range(conc$logConc))
-    
-    # init plot
-    peakplot <- conc %>%
-      ggplot(aes(Group, logConc)) +
-      geom_hline(yintercept=0, linetype=3, col="lightgrey") +
-      geom_violin(aes(group=Group, fill=Group), 
-                   alpha=0.5) +
-      geom_jitter(width=0.2, height=0, size=0.5) +
-      scale_fill_manual(NULL, values=group.col, na.value="lightgrey") +
-      labs(x=NULL, title=i) +
-      theme(legend.position="none")
-    
-    # add group comparisons if applicable
-    pg <- filter(pval.grp, Protein==i)
-    if(dim(pg)[1] > 0) {
-      # adjust y pos
-      pg$y.position <- (1:dim(pg)[1])*y.increment + pg$y.position
-      # add to plot
-      peakplot <- peakplot +
-        ggpubr::stat_pvalue_manual(data=pg, label="p.signif")
-    }
-    
-    # adjust y scale and return
-    peakplot +
-      scale_y_continuous("Max FC (log2)", limits=c(min(conc$logConc, 0), NA), 
-                         expand=expansion(c(0.05, 0.1))) +
-      theme(axis.text.x=element_blank(),
-            axis.ticks.x=element_blank())
-  })
-names(peak.plots) <- unique(pval.grp$Protein)
+sup8 <- unique(pval.grp$Protein) %>%
+        lapply(function(i) {
+          # subset concentration
+          conc <- filter(bl, Protein==i, Group!="Control, survived")
+          
+          # adding brackets for multiple comparisons is difficult bc yaxis spacing
+          # set an increment equal to 10% of the range
+          y.increment <- 0.1*diff(range(conc$logConc))
+          
+          # init plot
+          peakplot <- conc %>%
+            ggplot(aes(Group, logConc)) +
+            geom_hline(yintercept=0, linetype=3, col="lightgrey") +
+            geom_violin(aes(group=Group, fill=Group), 
+                         alpha=0.5) +
+            geom_jitter(width=0.2, height=0, size=0.5) +
+            scale_fill_manual(NULL, values=group.col, na.value="lightgrey") +
+            labs(x=NULL, title=i) +
+            theme(legend.position="none")
+          
+          # add group comparisons if applicable
+          pg <- filter(pval.grp, Protein==i)
+          if(dim(pg)[1] > 0) {
+            # adjust y pos
+            pg$y.position <- (1:dim(pg)[1])*y.increment + pg$y.position
+            # add to plot
+            peakplot <- peakplot +
+              ggpubr::stat_pvalue_manual(data=pg, label="p")
+          }
+          
+          # adjust y scale and return
+          peakplot +
+            scale_y_continuous("Max FC (log2)", limits=c(min(conc$logConc, 0), NA), 
+                               expand=expansion(c(0.05, 0.1))) +
+            theme(axis.text.x=element_blank(),
+                  axis.ticks.x=element_blank())
+        })
+names(sup8) <- unique(pval.grp$Protein)
 # extract legend
-peak.plots$legs <- cowplot::get_legend(peak.plots$Eotaxin + 
-                                       theme(legend.position="right"))
-cowplot::plot_grid(plotlist=peak.plots, 
-                   labels=letters[1:length(unique(pval.grp$Protein))], ncol=6)
-ggsave("LEGENDplex/peakplots-all.png", units="in", width=8.5, height=4)
+sup8$legs <- cowplot::get_legend(sup8$Eotaxin + theme(legend.position="right"))
 
-# plot selected
-x <- cowplot::plot_grid(plotlist=peak.plots[c("NGAL", "tPA", "IL-6", "IFN-β")], 
+# add selected to main figure
+fig2$f <- cowplot::plot_grid(plotlist=sup8[c("NGAL", "tPA", "IL-6", "IFN-β", "legs")], 
                         nrow=1, labels=c("f", "g", "h", "i"))
-cowplot::plot_grid(x, peak.plots$legs, rel_widths = c(4, 1))
-ggsave("LEGENDplex/peakplots-selected.png", units="in", width=8.5, height=2)
 
 # plot distribution overlap
 bl %>%
@@ -527,6 +461,29 @@ bl %>%
         legend.position=c(0.9, 0.25))
 ggsave("LEGENDplex/distributions-all.png", 
        units="in", width=8.5, height=4)
+
+## assemble figures ------------------------------------------------------------
+# main figure
+x <- cowplot::plot_grid(fig2$a, fig2$b, nrow=1, align="h", axis="b", 
+                        labels=c("a", "b"))
+y <- cowplot::plot_grid(fig2$d, fig2$e, nrow=1, align="h", axis="b",
+                        labels=c("d", "e"))
+cowplot::plot_grid(x, fig2$c, y, fig2$f, ncol=1, labels=c(NA, "c", NA, NA))
+ggsave("fig2.pdf", units="in", width=8.5, height=11)
+rm(x, y, fig2)
+
+# supplemental 7
+x <- cowplot::plot_grid(sup7$b, sup7$d, ncol=1, align="v", axis="l", 
+                        labels=c("b", "d"), rel_heights=c(2, 3))
+x <- cowplot::plot_grid(x, sup7$c, nrow=1, labels=c(NA, "c"))
+cowplot::plot_grid(sup7$a, x, ncol=1, labels="a", rel_heights=c(1, 2))
+ggsave("legendplex/sup7.pdf", units="in", width=8.5, height=10)
+rm(x, sup7)
+
+# supplemental 8
+cowplot::plot_grid(plotlist=sup8, labels=letters[1:length(sup8)-1], nrow=3)
+ggsave("legendplex/sup8.pdf", units="in", width=8.5, height=7.5)
+rm(sup8)
 
 ## fin -------------------------------------------------------------------------
 sessionInfo()
